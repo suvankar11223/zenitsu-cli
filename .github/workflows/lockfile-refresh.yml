@@ -1,4 +1,5 @@
 name: Lockfile refresh
+# One-time lockfile regeneration for the server dependency removal.
 
 on:
   push:
