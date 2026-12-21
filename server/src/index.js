@@ -4,11 +4,15 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import cors from "cors";
 
 const app = express();
-const port = 3005;
+const port = Number(process.env.PORT) || 3005;
+const clientOrigins = (process.env.TRUSTED_ORIGINS || process.env.CLIENT_URL || 'http://localhost:3000')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: clientOrigins,
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true,
   })
@@ -32,41 +36,20 @@ app.get("/api/me", async (req, res) => {
     return res.json(session);
   } catch (error) {
     console.error("Session error:", error);
-    return res.status(500).json({ error: "Failed to get session", details: error.message });
-  }
-});
-
-// You can remove this endpoint if you're using the Bearer token approach above
-app.get("/api/me/:access_token", async (req, res) => {
-  const { access_token } = req.params;
-  console.log(access_token);
-
-  try {
-    const session = await auth.api.getSession({
-      headers: {
-        authorization: `Bearer ${access_token}`
-      }
-    });
-
-    if (!session) {
-      return res.status(401).json({ error: "Invalid token" });
-    }
-
-    return res.json(session);
-  } catch (error) {
-    console.error("Token validation error:", error);
-    return res.status(401).json({ error: "Unauthorized", details: error.message });
+    return res.status(500).json({ error: "Failed to get session" });
   }
 });
 
 app.get("/device", async (req, res) => {
   const { user_code } = req.query; // Fixed: should be req.query, not req.params
-  res.redirect(`http://localhost:3000/device?user_code=${user_code}`);
+  const redirectUrl = new URL("/device", clientOrigins[0] || "http://localhost:3000");
+  if (typeof user_code === "string") redirectUrl.searchParams.set("user_code", user_code);
+  res.redirect(redirectUrl.toString());
 });
 
 // Redirect root path to client app
 app.get("/", (req, res) => {
-  res.redirect("http://localhost:3000");
+  res.redirect(clientOrigins[0] || "http://localhost:3000");
 });
 
 app.listen(port, () => {
