@@ -1,4 +1,5 @@
 name: Lockfile refresh
+# One-time regeneration after removing unused client dependencies.
 
 on:
   push:
