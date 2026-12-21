@@ -16,6 +16,13 @@ function isSensitiveFile(fileName) {
     /\.(pem|key|p12|pfx|keystore)$/i.test(fileName);
 }
 
+function redactSecrets(text) {
+  return text
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED PRIVATE KEY]')
+    .replace(/\\b(?:AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,})\\b/g, '[REDACTED TOKEN]')
+    .replace(/((?:api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth(?:orization)?|password|passwd|secret|private[_-]?key)\\s*[:=]\\s*["']?)[^\\s"'\x60,;]+/gi, '$1[REDACTED]');
+}
+
 function splitText(text) {
   const chunks = [];
   let start = 0;
@@ -120,7 +127,8 @@ export class CodebaseIndexer {
       const documents = [];
       for (const file of files) {
         try {
-          const content = await fs.readFile(file, 'utf8');
+          const rawContent = await fs.readFile(file, 'utf8');
+          const content = redactSecrets(rawContent);
           const relativePath = path.relative(this.rootDir, file);
           for (const chunk of splitText(content)) {
             documents.push({ content: chunk, source: relativePath });
