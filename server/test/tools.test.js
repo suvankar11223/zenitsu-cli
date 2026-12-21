@@ -43,3 +43,28 @@ test('generated files cannot escape the project folder', () => {
   assert.equal(resolveInside('/tmp/app', 'src/a.js'), path.resolve('/tmp/app/src/a.js'));
   for (const bad of ['../x', '/etc/passwd', 'src/../../x']) assert.throws(() => resolveInside('/tmp/app', bad));
 });
+
+test('the thought signature is returned with tool results, as Gemini 3 requires', async () => {
+  enableTools(['search_codebase']);
+  const replies = [
+    [{ functionCall: { name: 'search_codebase', args: { query: 'login' } }, thoughtSignature: 'sig-123' }],
+    [{ text: 'done' }],
+  ];
+  const bodies = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('batchEmbedContents')) return Response.json({ error: { message: 'offline' } }, { status: 500 });
+    bodies.push(JSON.parse(options.body));
+    const reply = { candidates: [{ content: { role: 'model', parts: replies[bodies.length - 1] } }] };
+    return new Response(`data: ${JSON.stringify(reply)}\r\n\r\n`, { headers: { 'content-type': 'text/event-stream' } });
+  };
+  try {
+    const result = await new AIService().sendMessage([{ role: 'user', content: 'where is login?' }]);
+    assert.equal(result.content, 'done');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  const parts = bodies[1].contents.flatMap((message) => message.parts);
+  assert.equal(parts.find((part) => part.functionCall).thoughtSignature, 'sig-123');
+  assert.ok(parts.some((part) => part.functionResponse));
+});

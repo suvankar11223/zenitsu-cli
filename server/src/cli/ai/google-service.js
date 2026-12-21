@@ -36,7 +36,7 @@ export class AIService {
 
       let modelToUse = this.model;
       if (enabledTools.length > 0) {
-        // Gemini 2.5 rejects requests that mix function tools with its built-in tools,
+        // Some Gemini models reject requests that mix function tools with its built-in tools,
         // so codebase search takes priority when both are enabled.
         modelToUse = this.model.bindTools(enabledTools);
       } else {
@@ -46,7 +46,7 @@ export class AIService {
 
       let fullResponse = "";
       let toolCalls = [];
-      let aiMessageContent = "";
+      let aiMessage;
 
       // Stream the initial response
       const stream = await modelToUse.stream(langchainMessages);
@@ -56,8 +56,8 @@ export class AIService {
           toolCalls.push(...chunk.tool_calls);
         }
 
-        const content = chunk.content || "";
-        aiMessageContent += content;
+        aiMessage = aiMessage ? aiMessage.concat(chunk) : chunk;
+        const content = chunk.text || "";
 
         // Only stream content if it's not a tool call (or if it's mixed)
         // Usually tool calls come without content, or content is "thinking"
@@ -96,19 +96,15 @@ export class AIService {
           }
         }
 
-        // Reconstruct the conversation with the tool call and result
-        const aiMessage = new AIMessage({
-          content: aiMessageContent,
-          tool_calls: toolCalls
-        });
-
+        // Send back the model's own message, so Gemini 3 gets the real
+        // thought signature for its tool call instead of a placeholder.
         const newMessages = [...langchainMessages, aiMessage, ...toolMessages];
 
         // Call model again with tool results
         const stream2 = await modelToUse.stream(newMessages);
 
         for await (const chunk of stream2) {
-          const content = chunk.content || "";
+          const content = chunk.text || "";
           fullResponse += content;
           if (onChunk) onChunk(content);
         }
