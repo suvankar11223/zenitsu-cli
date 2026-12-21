@@ -1,0 +1,37 @@
+name: Dependency remediation
+
+on:
+  push:
+    branches: [fix/production-hardening]
+
+permissions:
+  contents: write
+
+jobs:
+  update-lockfiles:
+    if: contains(github.event.head_commit.message, '[run-dependency-remediation]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/production-hardening
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply non-breaking server security updates
+        working-directory: server
+        run: npm audit fix
+      - name: Apply non-breaking client security updates
+        working-directory: client
+        run: npm audit fix
+      - name: Commit updated dependency lockfiles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server/package.json server/package-lock.json client/package.json client/package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: apply non-breaking dependency security updates"
+            git push origin fix/production-hardening
+          else
+            echo "No non-breaking dependency updates were available."
+          fi
