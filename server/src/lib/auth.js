@@ -5,11 +5,14 @@ import { deviceAuthorization } from "better-auth/plugins";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
-    provider: "postgresql",
+    provider: "sqlite",
   }),
-  baseURL: "http://localhost:3005",
+  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3005",
   basePath: "/api/auth",
-  trustedOrigins: ["http://localhost:3000"],
+  trustedOrigins: (process.env.TRUSTED_ORIGINS || process.env.CLIENT_URL || "http://localhost:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 
   advanced: {
     // -----------------------------------------------------------------
