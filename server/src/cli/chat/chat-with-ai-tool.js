@@ -43,7 +43,7 @@ async function getUserFromToken() {
   const token = await getStoredToken();
   
   if (!token?.access_token) {
-    throw new Error("Not authenticated. Please run 'orbit login' first.");
+    throw new Error("Not authenticated. Please run 'zenitsu login' first.");
   }
 
   const spinner = yoctoSpinner({ text: "Authenticating..." }).start();
@@ -85,6 +85,12 @@ async function selectTools() {
 
   // Enable selected tools
   enableTools(selectedTools);
+
+  if (selectedTools.includes("search_codebase") && selectedTools.length > 1) {
+    enableTools(["search_codebase"]);
+    selectedTools.splice(0, selectedTools.length, "search_codebase");
+    console.log(chalk.yellow("\nGemini can't combine codebase search with its built-in tools, so only codebase search is on.\n"));
+  }
 
   if (selectedTools.length === 0) {
     console.log(chalk.yellow("\n⚠️  No tools selected. AI will work without tools.\n"));
@@ -212,8 +218,8 @@ async function getAIResponse(conversationId) {
         fullResponse += chunk;
       },
       tools,
-      (toolCall) => {
-        toolCallsDetected.push(toolCall);
+      (toolCalls) => {
+        toolCallsDetected.push(...toolCalls);
       }
     );
     
@@ -222,7 +228,7 @@ async function getAIResponse(conversationId) {
       console.log("\n");
       const toolCallBox = boxen(
         toolCallsDetected.map(tc => 
-          `${chalk.cyan("🔧 Tool:")} ${tc.toolName}\n${chalk.gray("Args:")} ${JSON.stringify(tc.args, null, 2)}`
+          `${chalk.cyan("🔧 Tool:")} ${tc.name}\n${chalk.gray("Args:")} ${JSON.stringify(tc.args, null, 2)}`
         ).join("\n\n"),
         {
           padding: 1,
@@ -343,7 +349,7 @@ async function chatLoop(conversation) {
 export async function startToolChat(conversationId = null) {
   try {
     intro(
-      boxen(chalk.bold.cyan("🛠️  Orbit AI - Tool Calling Mode"), {
+      boxen(chalk.bold.cyan("🛠️  Zenitsu - Tool Calling Mode"), {
         padding: 1,
         borderStyle: "double",
         borderColor: "cyan",

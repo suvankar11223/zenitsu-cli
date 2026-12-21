@@ -1,122 +1,73 @@
-﻿# ⚡ Zenitsu CLI
+# Zenitsu CLI
 
-> **Your AI-Powered Developer Companion**
->
-> *Combine the speed of the command line with the intelligence of Google Gemini.*
+An AI assistant for the terminal, built with Gemini and LangChain. It can chat, search the web, answer questions about a local codebase, and generate small projects.
 
-![License](https://img.shields.io/badge/license-ISC-blue.svg)
-![Node](https://img.shields.io/badge/node-%3E%3D20-green.svg)
-![Next.js](https://img.shields.io/badge/next.js-16.0-black.svg)
+You sign in from the terminal with a one-time code and approve it in the browser.
 
-**Zenitsu CLI** is a cutting-edge developer tool designed to streamline your workflow. It bridges the gap between your terminal and the web, offering a unified experience powered by **LangChain** and **Google GenAI**. Whether you need to execute complex commands, search the web for documentation, or manage your local environment, Zenitsu is here to help.
+## What it does
 
----
+- **Chat:** conversations are saved to a local SQLite database.
+- **Tool calling:** choose Google Search and code execution, or codebase search. Gemini 2.5 can't use both kinds in one request, so codebase search runs on its own.
+- **Codebase search:** splits the files in the current folder into chunks, embeds them with Gemini, and ranks them by cosine similarity in memory. It skips `.env` files, keys, credentials and dependency folders. Matching chunks are sent to Gemini to answer your question.
+- **Agent mode:** generates a project from a description. It can only write inside the folder it creates.
+- **Device sign-in:** GitHub OAuth through Better Auth. The CLI token is stored in a file only you can read.
 
-## ✨ Key Features
+## How it fits together
 
-*   **🧠 AI-Driven CLI**: Chat with your terminal. Ask questions, generate code, and execute shell commands using natural language.
-*   **🌐 Modern Web Dashboard**: A beautiful, responsive web interface built with **Next.js 16** and **Tailwind CSS v4** to visualize your tasks and history.
-*   **🔍 Smart Search**: Integrated with Google Search to fetch real-time information and documentation directly into your workflow.
-*   **🔐 Secure Authentication**: Robust authentication flow using GitHub OAuth, ensuring your data and sessions are secure.
-*   **🛠️ Extensible Architecture**: Built on a modular server-client architecture, making it easy to extend and customize.
+| Folder | What it is |
+| --- | --- |
+| `server/src/cli` | The `zenitsu` command and its chat, tool and agent modes |
+| `server/src/ai` | Codebase indexing and search |
+| `server/src/index.js` | Express auth server on port 3005 |
+| `client` | Next.js 16 app on port 3000 for sign-in and device approval |
 
----
+**Stack:** Node.js, Express 5, LangChain, Gemini, Prisma with SQLite, Better Auth, Next.js 16, React 19, Tailwind CSS 4
 
-## 🏗️ Tech Stack
+## Run it locally
 
-### **Server (`zenitsu-cli-server`)**
-*   **Runtime**: Node.js
-*   **Framework**: Express.js
-*   **AI/LLM**: LangChain, Google Gemini (GenAI)
-*   **Database**: SQLite (via Prisma ORM)
-*   **CLI Tools**: Commander, Inquirer, Ora, Chalk
+You need Node.js 20 or newer, a [Gemini API key](https://aistudio.google.com/apikey) and a [GitHub OAuth app](https://github.com/settings/developers) with this callback URL: `http://localhost:3005/api/auth/callback/github`
 
-### **Client (`zenitsu-cli-client`)**
-*   **Framework**: Next.js 16 (App Router)
-*   **UI Library**: React 19, Radix UI
-*   **Styling**: Tailwind CSS v4, Lucide Icons
-*   **State/Forms**: React Hook Form, Zod
-*   **Auth**: Better-Auth
+1. Start the auth server:
 
----
+   ```bash
+   git clone https://github.com/suvankar11223/zenitsu-cli.git
+   cd zenitsu-cli/server
+   npm install
+   cp .env.example .env      # add your keys
+   npx prisma migrate dev
+   npm run dev
+   ```
 
-## 🚀 Getting Started
+2. In a second terminal, start the web app:
 
-### Prerequisites
-*   Node.js (v20 or higher)
-*   npm or pnpm
-*   Git
+   ```bash
+   cd zenitsu-cli/client
+   npm install
+   cp .env.example .env.local
+   npm run dev
+   ```
 
-### Installation
+3. In a third terminal, use the CLI:
 
-1.  **Clone the repository**
-    ```bash
-    git clone https://github.com/suvankar11223/zenitsu-cli.git
-    cd zenitsu-cli
-    ```
+   ```bash
+   cd zenitsu-cli/server
+   npm run cli -- login
+   npm run cli -- wakeup
+   ```
 
-2.  **Setup Server**
-    ```bash
-    cd server
-    npm install
-    # Copy .env.example to .env and fill in your API keys (GOOGLE_GENERATIVE_AI_API_KEY, etc.)
-    cp .env.example .env
-    npx prisma migrate dev
-    ```
+Codebase search indexes the folder you run the command from. To use `zenitsu` in another project, run `npm link` in `server`, then set the values from `.env` in your shell.
 
-3.  **Setup Client**
-    ```bash
-    cd ../client
-    npm install
-    # Configure your environment variables
-    cp .env.example .env.local
-    ```
+## Commands
 
-### Running the Project
+| Command | What it does |
+| --- | --- |
+| `login` | Sign in with a device code |
+| `whoami` | Show the signed-in account |
+| `wakeup` | Choose chat, tool calling or agent mode |
+| `logout` | Delete the saved token |
 
-You can run both the server and client concurrently.
+## Tests
 
-**Start the Server (CLI Backend)**
-```bash
-# In /server directory
-npm run dev
-```
+Run `npm test` in `server`. The tests cover search ranking, skipping secrets, which tools are sent to Gemini, and blocking file writes outside the project. They use fake AI responses, so no API key is needed.
 
-**Start the Client (Web Dashboard)**
-```bash
-# In /client directory
-npm run dev
-```
-
-Visit `http://localhost:3000` to access the web dashboard. The server listens on `http://localhost:3005` by default. Set `NEXT_PUBLIC_AUTH_URL` in `client/.env.local` if the auth server is hosted elsewhere.
-
----
-
-## 📖 Usage
-
-### CLI Commands
-Once the server is running and linked, you can use the `zenitsu` command globally (if linked) or via `npm run cli` in the server directory.
-
-```bash
-zenitsu login       # Authenticate with the web dashboard
-zenitsu chat        # Start an AI chat session
-zenitsu search "..." # Search the web for answers
-```
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1.  Fork the project
-2.  Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3.  Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4.  Push to the branch (`git push origin feature/AmazingFeature`)
-5.  Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the [ISC License](LICENSE).
+CI also applies the database migrations, starts the auth server, requests a device code and builds the web app.

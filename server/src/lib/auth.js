@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "./db.js";
-import { deviceAuthorization } from "better-auth/plugins";
+import { bearer, deviceAuthorization } from "better-auth/plugins";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -35,6 +35,7 @@ export const auth = betterAuth({
   },
 
   plugins: [
+    bearer(), // lets the CLI send its token in the Authorization header
     deviceAuthorization({
       // Optional configuration
       expiresIn: "30m", // Device code expiration time

@@ -1,4 +1,3 @@
-import chalk from 'chalk';
 import { DynamicTool } from '@langchain/core/tools';
 import { CodebaseIndexer } from '../ai/rag.js';
 
@@ -21,6 +20,7 @@ export const availableTools = [
     name: 'Google Search',
     description: 'Access the latest information using Google search. (Native Gemini Tool)',
     getTool: () => null, // Native
+    native: { googleSearch: {} },
     enabled: true,
   },
   {
@@ -28,6 +28,7 @@ export const availableTools = [
     name: 'Code Execution',
     description: 'Generate and execute Python code. (Native Gemini Tool)',
     getTool: () => null, // Native
+    native: { codeExecution: {} },
     enabled: true,
   },
   {
@@ -67,16 +68,21 @@ export function getEnabledTools() {
 }
 
 /**
+ * Get enabled Gemini built-in tools (Google Search, code execution)
+ */
+export function getEnabledNativeTools() {
+  return availableTools.filter(t => t.enabled && t.native).map(t => t.native);
+}
+
+/**
  * Toggle a tool's enabled state
  */
 export function toggleTool(toolId) {
   const tool = availableTools.find(t => t.id === toolId);
   if (tool) {
     tool.enabled = !tool.enabled;
-    console.log(chalk.gray(`[DEBUG] Tool ${toolId} toggled to ${tool.enabled} `));
     return tool.enabled;
   }
-  console.log(chalk.red(`[DEBUG] Tool ${toolId} not found`));
   return false;
 }
 
@@ -84,19 +90,11 @@ export function toggleTool(toolId) {
  * Enable specific tools
  */
 export function enableTools(toolIds) {
-  console.log(chalk.gray('[DEBUG] enableTools called with:'), toolIds);
 
   availableTools.forEach(tool => {
-    const wasEnabled = tool.enabled;
     tool.enabled = toolIds.includes(tool.id);
-
-    if (tool.enabled !== wasEnabled) {
-      console.log(chalk.gray(`[DEBUG] ${tool.id}: ${wasEnabled} → ${tool.enabled} `));
-    }
   });
 
-  const enabledCount = availableTools.filter(t => t.enabled).length;
-  console.log(chalk.gray(`[DEBUG] Total tools enabled: ${enabledCount}/${availableTools.length}`));
 }
 
 /**
@@ -104,7 +102,6 @@ export function enableTools(toolIds) {
  */
 export function getEnabledToolNames() {
   const names = availableTools.filter(t => t.enabled).map(t => t.name);
-  console.log(chalk.gray('[DEBUG] getEnabledToolNames returning:'), names);
   return names;
 }
 
@@ -115,5 +112,4 @@ export function resetTools() {
   availableTools.forEach(tool => {
     tool.enabled = false;
   });
-  console.log(chalk.gray('[DEBUG] All tools have been reset (disabled)'));
 }

@@ -11,13 +11,13 @@ const CHUNK_SIZE = 1000;
 const CHUNK_OVERLAP = 200;
 const EMBEDDING_BATCH_SIZE = 64;
 
-function isSensitiveFile(fileName) {
+export function isSensitiveFile(fileName) {
   return /^\.env(?:\.|$)/i.test(fileName) ||
     /(^|\.)((credentials?)|(secrets?)|(private[-_]?key)|(service[-_]?account))($|\.)/i.test(fileName) ||
     /\.(pem|key|p12|pfx|keystore)$/i.test(fileName);
 }
 
-function splitText(text) {
+export function splitText(text) {
   const chunks = [];
   let start = 0;
   while (start < text.length) {
@@ -60,7 +60,7 @@ async function collectFiles(rootDir) {
   return files;
 }
 
-function cosineSimilarity(a, b) {
+export function cosineSimilarity(a, b) {
   let dot = 0;
   let normA = 0;
   let normB = 0;
@@ -73,13 +73,17 @@ function cosineSimilarity(a, b) {
 }
 
 export class CodebaseIndexer {
-  constructor(rootDir) {
+  constructor(rootDir, embeddings = null) {
     this.rootDir = path.resolve(rootDir);
     this.records = [];
+    if (embeddings) {
+      this.embeddings = embeddings;
+      return;
+    }
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GOOGLE_API_KEY;
     if (!apiKey) throw new Error('Set GOOGLE_GENERATIVE_AI_API_KEY to enable codebase semantic search.');
     this.embeddings = new GoogleGenerativeAIEmbeddings({
-      modelName: 'embedding-001',
+      model: process.env.ZENITSU_EMBEDDING_MODEL || 'gemini-embedding-001',
       apiKey,
     });
   }
@@ -113,6 +117,9 @@ export class CodebaseIndexer {
       for (let offset = 0; offset < documents.length; offset += EMBEDDING_BATCH_SIZE) {
         const batch = documents.slice(offset, offset + EMBEDDING_BATCH_SIZE);
         const vectors = await this.embeddings.embedDocuments(batch.map((item) => item.content));
+        if (vectors.length !== batch.length || vectors.some((vector) => !vector?.length)) {
+          throw new Error('The embedding service returned incomplete results. Check your API key and quota.');
+        }
         batch.forEach((document, index) => {
           records.push({ ...document, vector: vectors[index] });
         });

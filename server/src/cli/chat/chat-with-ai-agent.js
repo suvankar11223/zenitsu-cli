@@ -14,7 +14,7 @@ async function getUserFromToken() {
   const token = await getStoredToken();
   
   if (!token?.access_token) {
-    throw new Error("Not authenticated. Please run 'orbit login' first.");
+    throw new Error("Not authenticated. Please run 'zenitsu login' first.");
   }
 
   const user = await prisma.user.findFirst({
@@ -177,7 +177,7 @@ export async function startAgentChat(conversationId = null) {
   try {
     intro(
       boxen(
-        chalk.bold.magenta("🤖 Orbit AI - Agent Mode\n\n") + 
+        chalk.bold.magenta("🤖 Zenitsu - Agent Mode\n\n") + 
         chalk.gray("Autonomous Application Generator"),
         {
           padding: 1,
