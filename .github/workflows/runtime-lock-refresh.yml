@@ -1,4 +1,5 @@
 name: Runtime dependency lockfile refresh
+# One-time lockfile regeneration for required CLI runtime dependencies.
 
 on:
   push:
