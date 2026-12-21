@@ -85,10 +85,13 @@ export class CodebaseIndexer {
       throw new Error('Embedding batch must contain between 1 and 250 texts.');
     }
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${this.modelName}:batchEmbedContents?key=${encodeURIComponent(this.apiKey)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${this.modelName}:batchEmbedContents`;
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': this.apiKey,
+      },
       body: JSON.stringify({
         requests: texts.map((text) => ({
           model: `models/${this.modelName}`,
