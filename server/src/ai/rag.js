@@ -1,99 +1,150 @@
-import { glob } from 'glob';
-import fs from 'fs/promises';
-import path from 'path';
-import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
-import { MemoryVectorStore } from 'langchain/vectorstores/memory';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { GoogleGenerativeAIEmbeddings } from '@langchain/google-genai';
-import { Document } from '@langchain/core/documents';
 
-// Note: If MemoryVectorStore is not found in 'langchain/vectorstores/memory' (because we didn't install 'langchain'),
-// we might need to import it from '@langchain/core/vectorstores/memory'.
-// However, standard import is often from 'langchain/vectorstores/memory'.
-// Given we are using modular packages, let's try to be safe. 
-// But since we can't easily check installed packages right now, I'll assume standard or core.
-// Actually, let's try to import from core if possible, or just use a simple in-memory implementation if needed.
-// For now, I'll use the standard import and if it fails, I'll fix it.
+const INCLUDED_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.json', '.md', '.mdx', '.css', '.html', '.py', '.go', '.rs', '.java']);
+const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'coverage', '.turbo', 'vendor']);
+const MAX_FILE_BYTES = 512 * 1024;
+const MAX_FILES = 5000;
+const MAX_CHUNKS = 12000;
+const CHUNK_SIZE = 1000;
+const CHUNK_OVERLAP = 200;
+const EMBEDDING_BATCH_SIZE = 64;
+
+function isSensitiveFile(fileName) {
+  return /^\.env(?:\.|$)/i.test(fileName) ||
+    /(^|\.)((credentials?)|(secrets?)|(private[-_]?key)|(service[-_]?account))($|\.)/i.test(fileName) ||
+    /\.(pem|key|p12|pfx|keystore)$/i.test(fileName);
+}
+
+function splitText(text) {
+  const chunks = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + CHUNK_SIZE, text.length);
+    if (end < text.length) {
+      const boundary = text.lastIndexOf('\n', end);
+      if (boundary > start + Math.floor(CHUNK_SIZE * 0.6)) end = boundary;
+    }
+    const chunk = text.slice(start, end).trim();
+    if (chunk) chunks.push(chunk);
+    if (end >= text.length) break;
+    start = Math.max(end - CHUNK_OVERLAP, start + 1);
+  }
+  return chunks;
+}
+
+async function collectFiles(rootDir) {
+  const files = [];
+  const visit = async (directory) => {
+    if (files.length >= MAX_FILES) return;
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (files.length >= MAX_FILES) break;
+      const fullPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (!IGNORED_DIRS.has(entry.name) && !entry.name.startsWith('.')) await visit(fullPath);
+        continue;
+      }
+      if (!entry.isFile() || isSensitiveFile(entry.name)) continue;
+      if (!INCLUDED_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
+      try {
+        const stat = await fs.stat(fullPath);
+        if (stat.size > 0 && stat.size <= MAX_FILE_BYTES) files.push(fullPath);
+      } catch {
+        // Ignore files that disappear or become unreadable during indexing.
+      }
+    }
+  };
+  await visit(rootDir);
+  return files;
+}
+
+function cosineSimilarity(a, b) {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  return normA && normB ? dot / (Math.sqrt(normA) * Math.sqrt(normB)) : 0;
+}
 
 export class CodebaseIndexer {
-    constructor(rootDir) {
-        this.rootDir = rootDir;
-        this.vectorStore = null;
-        this.embeddings = new GoogleGenerativeAIEmbeddings({
-            modelName: "embedding-001",
-            apiKey: process.env.GOOGLE_API_KEY
+  constructor(rootDir) {
+    this.rootDir = path.resolve(rootDir);
+    this.records = [];
+    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (!apiKey) throw new Error('Set GOOGLE_GENERATIVE_AI_API_KEY to enable codebase semantic search.');
+    this.embeddings = new GoogleGenerativeAIEmbeddings({
+      modelName: 'embedding-001',
+      apiKey,
+    });
+  }
+
+  async index() {
+    console.log('Indexing codebase for semantic search...');
+    try {
+      const files = await collectFiles(this.rootDir);
+      const documents = [];
+      for (const file of files) {
+        try {
+          const content = await fs.readFile(file, 'utf8');
+          const relativePath = path.relative(this.rootDir, file);
+          for (const chunk of splitText(content)) {
+            documents.push({ content: chunk, source: relativePath });
+            if (documents.length >= MAX_CHUNKS) break;
+          }
+        } catch (error) {
+          console.warn('Skipping unreadable source file:', path.relative(this.rootDir, file), error.message);
+        }
+        if (documents.length >= MAX_CHUNKS) break;
+      }
+
+      if (documents.length === 0) {
+        this.records = [];
+        console.warn('No eligible source files found for indexing.');
+        return false;
+      }
+
+      const records = [];
+      for (let offset = 0; offset < documents.length; offset += EMBEDDING_BATCH_SIZE) {
+        const batch = documents.slice(offset, offset + EMBEDDING_BATCH_SIZE);
+        const vectors = await this.embeddings.embedDocuments(batch.map((item) => item.content));
+        batch.forEach((document, index) => {
+          records.push({ ...document, vector: vectors[index] });
         });
+      }
+
+      this.records = records;
+      console.log(`Codebase indexed: ${files.length} files, ${records.length} chunks.`);
+      return true;
+    } catch (error) {
+      this.records = [];
+      console.error('Codebase indexing failed:', error.message);
+      return false;
     }
+  }
 
-    async index() {
-        console.log('🔄 Indexing codebase...');
-        try {
-            // Find all relevant files
-            const files = await glob('**/*.{js,ts,tsx,jsx,json,md,css,html}', {
-                cwd: this.rootDir,
-                ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/.git/**', '**/.next/**'],
-                absolute: true
-            });
-
-            console.log(`Found ${files.length} files to index.`);
-
-            const documents = [];
-            const splitter = new RecursiveCharacterTextSplitter({
-                chunkSize: 1000,
-                chunkOverlap: 200,
-            });
-
-            for (const file of files) {
-                try {
-                    const content = await fs.readFile(file, 'utf-8');
-                    const relativePath = path.relative(this.rootDir, file);
-
-                    const docs = await splitter.createDocuments([content], {
-                        source: relativePath,
-                        path: file
-                    });
-
-                    documents.push(...docs);
-                } catch (err) {
-                    console.warn(`Failed to read file ${file}: ${err.message}`);
-                }
-            }
-
-            console.log(`Created ${documents.length} chunks. Embedding...`);
-
-            // Create vector store
-            this.vectorStore = await MemoryVectorStore.fromDocuments(
-                documents,
-                this.embeddings
-            );
-
-            console.log('✅ Codebase indexed successfully.');
-            return true;
-        } catch (error) {
-            console.error('❌ Error indexing codebase:', error);
-            return false;
-        }
+  async search(query, k = 5) {
+    if (typeof query !== 'string' || !query.trim()) return [];
+    if (!this.records.length && !(await this.index())) return [];
+    try {
+      const queryVector = await this.embeddings.embedQuery(query);
+      const limit = Number.isFinite(k) ? Math.max(1, Math.min(Math.floor(k), 20)) : 5;
+      return this.records
+        .map((record) => ({
+          content: record.content,
+          source: record.source,
+          score: cosineSimilarity(queryVector, record.vector),
+        }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+    } catch (error) {
+      console.error('Codebase semantic search failed:', error.message);
+      return [];
     }
-
-    async search(query, k = 5) {
-        if (!this.vectorStore) {
-            console.warn('⚠️ Vector store not initialized. Indexing now...');
-            await this.index();
-        }
-
-        if (!this.vectorStore) {
-            return "Error: Could not index codebase.";
-        }
-
-        try {
-            const results = await this.vectorStore.similaritySearch(query, k);
-            return results.map(doc => ({
-                content: doc.pageContent,
-                source: doc.metadata.source,
-                path: doc.metadata.path
-            }));
-        } catch (error) {
-            console.error('Error searching codebase:', error);
-            return [];
-        }
-    }
+  }
 }
