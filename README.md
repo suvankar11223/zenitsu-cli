@@ -124,3 +124,7 @@ This project is licensed under the [ISC License](LICENSE).
 ## Codebase semantic search
 
 The codebase indexer uses the Gemini Embeddings REST API directly (no LangChain runtime dependency). Set `GOOGLE_GENERATIVE_AI_API_KEY` in `server/.env` to enable semantic indexing. `GOOGLE_EMBEDDING_MODEL` is optional and defaults to `gemini-embedding-001`. Indexing skips environment files, credential files, private keys, dependency folders, and oversized files.
+
+## Database migration note
+
+The current Prisma schema and runtime are configured for SQLite. The repository's older migration history was generated for PostgreSQL and must not be applied to the SQLite database. CI validates the schema against a disposable SQLite database using `prisma db push`. Before using `prisma migrate deploy` in production, create and review a SQLite migration baseline and confirm whether any existing database needs to be baselined to preserve data.
