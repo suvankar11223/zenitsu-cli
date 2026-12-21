@@ -24,7 +24,7 @@ jobs:
         run: npm audit fix || true
       - name: Apply non-breaking client security updates
         working-directory: client
-        run: npm audit fix
+        run: npm audit fix || true
       - name: Commit updated dependency lockfiles
         run: |
           git config user.name "github-actions[bot]"
