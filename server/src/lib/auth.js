@@ -25,6 +25,7 @@ export const auth = betterAuth({
     // -----------------------------------------------------------------
     defaultCookieAttributes: {
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
     },
   },
   // -----------------------------------------------------------------
@@ -52,6 +53,6 @@ export const auth = betterAuth({
   },
 
   logger: {
-    level: "debug"
+    level: process.env.AUTH_LOG_LEVEL || (process.env.NODE_ENV === "production" ? "error" : "debug")
   }
 });

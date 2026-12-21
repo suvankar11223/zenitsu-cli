@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 import express from "express";
 import { auth } from "./lib/auth.js";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
@@ -5,10 +7,25 @@ import cors from "cors";
 
 const app = express();
 const port = Number(process.env.PORT) || 3005;
-const clientOrigins = (process.env.TRUSTED_ORIGINS || process.env.CLIENT_URL || 'http://localhost:3000')
-  .split(',')
+const isProduction = process.env.NODE_ENV === "production";
+const authSecret = process.env.BETTER_AUTH_SECRET;
+const authUrl = process.env.BETTER_AUTH_URL || "http://localhost:3005";
+const clientOrigins = (process.env.TRUSTED_ORIGINS || process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+if (isProduction) {
+  if (!authSecret || authSecret.length < 32) {
+    throw new Error("BETTER_AUTH_SECRET must be set to a random value of at least 32 characters in production.");
+  }
+  if (!authUrl.startsWith("https://")) {
+    throw new Error("BETTER_AUTH_URL must use HTTPS in production.");
+  }
+  if (clientOrigins.length === 0 || clientOrigins.some((origin) => !origin.startsWith("https://"))) {
+    throw new Error("TRUSTED_ORIGINS must contain comma-separated HTTPS origins in production.");
+  }
+}
 
 app.use(
   cors({

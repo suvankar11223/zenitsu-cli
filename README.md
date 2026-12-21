@@ -25,7 +25,7 @@ You sign in from the terminal with a one-time code and approve it in the browser
 
 ## Run it locally
 
-You need Node.js 20 or newer, a [Gemini API key](https://aistudio.google.com/apikey) and a [GitHub OAuth app](https://github.com/settings/developers) with this callback URL: `http://localhost:3005/api/auth/callback/github`
+You need Node.js 20.19 or newer, a [Gemini API key](https://aistudio.google.com/apikey) and a [GitHub OAuth app](https://github.com/settings/developers) with this callback URL: `http://localhost:3005/api/auth/callback/github`
 
 1. Start the auth server:
 
@@ -34,7 +34,8 @@ You need Node.js 20 or newer, a [Gemini API key](https://aistudio.google.com/api
    cd zenitsu-cli/server
    npm install
    cp .env.example .env      # add your keys
-   npx prisma migrate dev
+   npx prisma generate
+   npx prisma db push
    npm run dev
    ```
 
@@ -55,7 +56,7 @@ You need Node.js 20 or newer, a [Gemini API key](https://aistudio.google.com/api
    npm run cli -- wakeup
    ```
 
-Codebase search indexes the folder you run the command from. To use `zenitsu` in another project, run `npm link` in `server`, then set the values from `.env` in your shell.
+Codebase search indexes the folder you run the command from. To use `zenitsu` in another project, run `npm link` in `server`, then set the values from `.env` in your shell, with a full path for `DATABASE_URL`.
 
 ## Commands
 
@@ -68,6 +69,8 @@ Codebase search indexes the folder you run the command from. To use `zenitsu` in
 
 ## Tests
 
-Run `npm test` in `server`. The tests cover search ranking, skipping secrets, which tools are sent to Gemini, and blocking file writes outside the project. They use fake AI responses, so no API key is needed.
+Run `npm test` in `server`. The tests cover search ranking, skipping and redacting secrets, which tools are sent to Gemini, and blocking file writes outside the project. They use fake AI responses, so no API key is needed.
 
-CI also applies the database migrations, starts the auth server, requests a device code and builds the web app.
+CI also creates the SQLite database, starts the auth server, requests a device code and builds the web app.
+
+The files in `server/prisma/migrations` were made for PostgreSQL and don't apply to SQLite. Use `npx prisma db push` until new SQLite migrations are added.
