@@ -1,4 +1,5 @@
 name: Dependency lockfile refresh
+# One-time lockfile update for the patched transitive Effect release.
 
 on:
   push:
