@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { GoogleGenerativeAIEmbeddings } from '@langchain/google-genai';
 
 const INCLUDED_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.json', '.md', '.mdx', '.css', '.html', '.py', '.go', '.rs', '.java']);
 const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'coverage', '.turbo', 'vendor']);
@@ -9,7 +8,7 @@ const MAX_FILES = 5000;
 const MAX_CHUNKS = 12000;
 const CHUNK_SIZE = 1000;
 const CHUNK_OVERLAP = 200;
-const EMBEDDING_BATCH_SIZE = 64;
+const EMBEDDING_BATCH_SIZE = 250;
 
 function isSensitiveFile(fileName) {
   return /^\.env(?:\.|$)/i.test(fileName) ||
@@ -76,12 +75,39 @@ export class CodebaseIndexer {
   constructor(rootDir) {
     this.rootDir = path.resolve(rootDir);
     this.records = [];
-    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GOOGLE_API_KEY;
-    if (!apiKey) throw new Error('Set GOOGLE_GENERATIVE_AI_API_KEY to enable codebase semantic search.');
-    this.embeddings = new GoogleGenerativeAIEmbeddings({
-      modelName: 'embedding-001',
-      apiKey,
+    this.apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (!this.apiKey) throw new Error('Set GOOGLE_GENERATIVE_AI_API_KEY to enable codebase semantic search.');
+    this.modelName = process.env.GOOGLE_EMBEDDING_MODEL || 'gemini-embedding-001';
+  }
+
+  async embedBatch(texts, taskType) {
+    if (!Array.isArray(texts) || texts.length === 0 || texts.length > 250) {
+      throw new Error('Embedding batch must contain between 1 and 250 texts.');
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${this.modelName}:batchEmbedContents?key=${encodeURIComponent(this.apiKey)}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requests: texts.map((text) => ({
+          model: `models/${this.modelName}`,
+          content: { parts: [{ text }] },
+          taskType,
+        })),
+      }),
+      signal: AbortSignal.timeout(30000),
     });
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const reason = payload?.error?.message || 'Gemini embedding service rejected the request';
+      throw new Error(`Gemini embeddings failed (${response.status}): ${reason}`);
+    }
+    if (!Array.isArray(payload.embeddings) || payload.embeddings.length !== texts.length) {
+      throw new Error('Gemini returned an unexpected embedding response.');
+    }
+    return payload.embeddings.map((item) => item.values);
   }
 
   async index() {
@@ -112,7 +138,7 @@ export class CodebaseIndexer {
       const records = [];
       for (let offset = 0; offset < documents.length; offset += EMBEDDING_BATCH_SIZE) {
         const batch = documents.slice(offset, offset + EMBEDDING_BATCH_SIZE);
-        const vectors = await this.embeddings.embedDocuments(batch.map((item) => item.content));
+        const vectors = await this.embedBatch(batch.map((item) => item.content), 'RETRIEVAL_DOCUMENT');
         batch.forEach((document, index) => {
           records.push({ ...document, vector: vectors[index] });
         });
@@ -132,7 +158,7 @@ export class CodebaseIndexer {
     if (typeof query !== 'string' || !query.trim()) return [];
     if (!this.records.length && !(await this.index())) return [];
     try {
-      const queryVector = await this.embeddings.embedQuery(query);
+      const [queryVector] = await this.embedBatch([query], 'RETRIEVAL_QUERY');
       const limit = Number.isFinite(k) ? Math.max(1, Math.min(Math.floor(k), 20)) : 5;
       return this.records
         .map((record) => ({
