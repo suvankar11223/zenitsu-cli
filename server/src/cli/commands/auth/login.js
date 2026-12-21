@@ -398,7 +398,14 @@ export async function whoamiAction(opts) {
     },
   });
 
-  // Output user session info
+  if (!user) {
+    console.log(chalk.yellow("No active user session was found. Please run 'zenitsu login' again."));
+    await clearStoredToken();
+    process.exitCode = 1;
+    return;
+  }
+
+  // Output only non-sensitive account metadata.
   console.log(
     chalk.bold.greenBright(`\n👤 User: ${user.name}
 📧 Email: ${user.email}
