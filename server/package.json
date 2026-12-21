@@ -34,7 +34,9 @@
     "prisma": "^7.10.1",
     "yocto-spinner": "^1.0.0",
     "zod": "^4.1.12",
-    "@prisma/adapter-better-sqlite3": "^7.10.1"
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@langchain/core": "^1.5.6",
+    "@langchain/google-genai": "^2.3.11"
   },
   "devDependencies": {
     "nodemon": "^3.1.11"
