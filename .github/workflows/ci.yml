@@ -55,6 +55,8 @@ jobs:
           while IFS= read -r file; do
             node --check "$file"
           done < <(find src -type f -name '*.js' -not -path '*/node_modules/*')
+      - name: Smoke-test CLI AI runtime imports
+        run: node --input-type=module -e 'const { AIService } = await import("./src/cli/ai/google-service.js"); new AIService(); await import("./src/config/tool.config.js");'
 
   client:
     name: Next.js production build
