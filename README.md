@@ -120,3 +120,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ## 📄 License
 
 This project is licensed under the [ISC License](LICENSE).
+
+## Codebase semantic search
+
+The codebase indexer uses the Gemini Embeddings REST API directly (no LangChain runtime dependency). Set `GOOGLE_GENERATIVE_AI_API_KEY` in `server/.env` to enable semantic indexing. `GOOGLE_EMBEDDING_MODEL` is optional and defaults to `gemini-embedding-001`. Indexing skips environment files, credential files, private keys, dependency folders, and oversized files.
