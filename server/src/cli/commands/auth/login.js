@@ -15,7 +15,7 @@ import prisma from "../../../lib/db.js";
 
 dotenv.config();
 
-const DEMO_URL = "http://localhost:3005";
+const DEMO_URL = process.env.ZENITSU_SERVER_URL || "http://localhost:3005";
 const CLIENT_ID = process.env.GITHUB_CLIENT_ID;
 const CONFIG_DIR = path.join(os.homedir(), ".better-auth");
 const TOKEN_FILE = path.join(CONFIG_DIR, "token.json");
@@ -38,7 +38,7 @@ export async function getStoredToken() {
 export async function storeToken(token) {
   try {
     // Ensure config directory exists
-    await fs.mkdir(CONFIG_DIR, { recursive: true });
+    await fs.mkdir(CONFIG_DIR, { recursive: true, mode: 0o700 });
 
     // Store token with metadata
     const tokenData = {
@@ -52,7 +52,8 @@ export async function storeToken(token) {
       created_at: new Date().toISOString(),
     };
 
-    await fs.writeFile(TOKEN_FILE, JSON.stringify(tokenData, null, 2), "utf-8");
+    await fs.writeFile(TOKEN_FILE, JSON.stringify(tokenData, null, 2), { encoding: "utf-8", mode: 0o600 });
+    await fs.chmod(TOKEN_FILE, 0o600);
     return true;
   } catch (error) {
     console.error(chalk.red("Failed to store token:"), error.message);
@@ -296,9 +297,7 @@ async function pollForToken(authClient, deviceCode, clientId, initialInterval) {
         });
 
         if (data?.access_token) {
-          console.log(
-            chalk.bold.yellow(`Your access token: ${data.access_token}`)
-          );
+          // Never print bearer credentials to the terminal or CI logs.
           spinner.stop();
           resolve(data);
           return;
@@ -399,7 +398,14 @@ export async function whoamiAction(opts) {
     },
   });
 
-  // Output user session info
+  if (!user) {
+    console.log(chalk.yellow("No active user session was found. Please run 'zenitsu login' again."));
+    await clearStoredToken();
+    process.exitCode = 1;
+    return;
+  }
+
+  // Output only non-sensitive account metadata.
   console.log(
     chalk.bold.greenBright(`\n👤 User: ${user.name}
 📧 Email: ${user.email}

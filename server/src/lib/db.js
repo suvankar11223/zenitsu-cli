@@ -1,8 +1,19 @@
-import {PrismaClient} from "@prisma/client";
+import "dotenv/config";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient } from "@prisma/client";
 
-const globalForPrisma = global
-const prisma = new PrismaClient();
+const globalForPrisma = globalThis;
+const databaseUrl = process.env.DATABASE_URL || "file:./prisma/dev.db";
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+const prisma = globalForPrisma.__zenitsuPrisma || new PrismaClient({
+  adapter: new PrismaBetterSqlite3(
+    { url: databaseUrl },
+    { timestampFormat: "unixepoch-ms" }
+  ),
+});
 
-export default prisma
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.__zenitsuPrisma = prisma;
+}
+
+export default prisma;

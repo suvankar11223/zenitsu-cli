@@ -58,16 +58,28 @@ function displayFileTree(files, folderName) {
 }
 
 /**
+ * Resolve a model-supplied path and refuse anything outside the base folder
+ */
+export function resolveInside(baseDir, target) {
+  const base = path.resolve(baseDir);
+  const resolved = path.resolve(base, target);
+  if (!resolved.startsWith(base + path.sep)) {
+    throw new Error(`Refusing to write outside ${base}: ${target}`);
+  }
+  return resolved;
+}
+
+/**
  * Create application files
  */
 async function createApplicationFiles(baseDir, folderName, files) {
-  const appDir = path.join(baseDir, folderName);
+  const appDir = resolveInside(baseDir, folderName);
 
   await fs.mkdir(appDir, { recursive: true });
   printSystem(chalk.cyan(`\n📁 Created directory: ${folderName}/`));
 
   for (const file of files) {
-    const filePath = path.join(appDir, file.path);
+    const filePath = resolveInside(appDir, file.path);
     const fileDir = path.dirname(filePath);
 
     await fs.mkdir(fileDir, { recursive: true });

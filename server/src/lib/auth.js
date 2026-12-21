@@ -1,15 +1,18 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "./db.js";
-import { deviceAuthorization } from "better-auth/plugins";
+import { bearer, deviceAuthorization } from "better-auth/plugins";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
-    provider: "postgresql",
+    provider: "sqlite",
   }),
-  baseURL: "http://localhost:3005",
+  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3005",
   basePath: "/api/auth",
-  trustedOrigins: ["http://localhost:3000"],
+  trustedOrigins: (process.env.TRUSTED_ORIGINS || process.env.CLIENT_URL || "http://localhost:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 
   advanced: {
     // -----------------------------------------------------------------
@@ -22,6 +25,7 @@ export const auth = betterAuth({
     // -----------------------------------------------------------------
     defaultCookieAttributes: {
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
     },
   },
   // -----------------------------------------------------------------
@@ -32,6 +36,7 @@ export const auth = betterAuth({
   },
 
   plugins: [
+    bearer(), // lets the CLI send its token in the Authorization header
     deviceAuthorization({
       // Optional configuration
       expiresIn: "30m", // Device code expiration time
@@ -48,6 +53,6 @@ export const auth = betterAuth({
   },
 
   logger: {
-    level: "debug"
+    level: process.env.AUTH_LOG_LEVEL || (process.env.NODE_ENV === "production" ? "error" : "debug")
   }
 });

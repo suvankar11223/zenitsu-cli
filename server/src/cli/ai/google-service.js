@@ -1,13 +1,13 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { HumanMessage, AIMessage, ToolMessage } from "@langchain/core/messages";
 import { config } from "../../config/google.config.js";
-import { getEnabledTools } from "../../config/tool.config.js";
+import { getEnabledTools, getEnabledNativeTools } from "../../config/tool.config.js";
 import chalk from "chalk";
 
 export class AIService {
   constructor() {
     if (!config.googleApiKey) {
-      throw new Error("GOOGLE_API_KEY is not set in environment variables");
+      throw new Error("GOOGLE_GENERATIVE_AI_API_KEY is not set in environment variables");
     }
 
     this.model = new ChatGoogleGenerativeAI({
@@ -15,11 +15,6 @@ export class AIService {
       apiKey: config.googleApiKey,
       temperature: config.temperature,
       maxOutputTokens: config.maxTokens,
-      // Enable Google Search grounding and Code Execution (Native)
-      tools: [
-        { googleSearchRetrieval: {} },
-        { codeExecution: {} }
-      ],
     });
   }
 
@@ -41,7 +36,12 @@ export class AIService {
 
       let modelToUse = this.model;
       if (enabledTools.length > 0) {
+        // Gemini 2.5 rejects requests that mix function tools with its built-in tools,
+        // so codebase search takes priority when both are enabled.
         modelToUse = this.model.bindTools(enabledTools);
+      } else {
+        const nativeTools = getEnabledNativeTools();
+        if (nativeTools.length > 0) modelToUse = this.model.bindTools(nativeTools);
       }
 
       let fullResponse = "";
@@ -80,7 +80,7 @@ export class AIService {
           if (tool) {
             console.log(chalk.blue(`[Tool] Executing ${call.name}...`));
             try {
-              const output = await tool.call(call.args);
+              const output = await tool.invoke(call.args);
               toolMessages.push(new ToolMessage({
                 tool_call_id: call.id,
                 content: output,
@@ -128,7 +128,6 @@ export class AIService {
       };
     } catch (error) {
       console.error(chalk.red("AI Service Error:"), error.message);
-      console.error(chalk.red("Full error:"), error);
       throw error;
     }
   }

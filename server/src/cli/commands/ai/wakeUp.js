@@ -53,12 +53,12 @@ const wakeUpAction = async () => {
       {
         value: "tool",
         label: "Tool Calling",
-        hint: "Chat with tools (Google Search, Code Execution)",
+        hint: "Google Search, code execution or codebase search",
       },
       {
         value: "agent",
         label: "Agentic Mode",
-        hint: "Advanced AI agent (Coming soon)",
+        hint: "Generate a small project from a description",
       },
     ],
   });
