@@ -1,4 +1,5 @@
 name: Dependency remediation
+# Triggered once by the [run-dependency-remediation] marker commit.
 
 on:
   push:
