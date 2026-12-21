@@ -44,7 +44,12 @@ jobs:
       - name: Apply database migrations to a clean SQLite database
         run: npx prisma migrate deploy
       - name: Smoke-test generated Prisma client and SQLite adapter
-        run: node --input-type=module -e 'import("./src/lib/db.js").then(async ({ default: db }) => { await db.$connect(); await db.$disconnect(); })'
+        run: |
+          node --input-type=module <<'NODE'
+          import db from './src/lib/db.js';
+          await db.$connect();
+          await db.$disconnect();
+          NODE
       - name: Check JavaScript syntax
         run: |
           while IFS= read -r file; do
