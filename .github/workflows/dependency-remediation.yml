@@ -1,5 +1,5 @@
 name: Dependency remediation
-# Triggered once by the [run-dependency-remediation] marker commit.
+# Triggered by the [run-dependency-remediation] marker commit; partial safe fixes are retained.
 
 on:
   push:
