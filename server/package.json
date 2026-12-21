@@ -30,7 +30,7 @@
     "express": "^5.1.0",
     "figlet": "^1.9.3",
     "marked": "^15.0.12",
-    "marked-terminal": "^7.3.0",
+    "marked-terminal": "^8.0.2",
     "open": "^10.2.0",
     "ora": "^9.0.0",
     "prisma": "^7.10.1",
