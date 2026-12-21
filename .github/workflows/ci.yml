@@ -41,6 +41,10 @@ jobs:
           node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:(v.via || []).map(x => typeof x === 'string' ? x : x.name)}))"
       - run: npx prisma validate
       - run: npx prisma generate
+      - name: Apply database migrations to a clean SQLite database
+        run: npx prisma migrate deploy
+      - name: Smoke-test generated Prisma client and SQLite adapter
+        run: node --input-type=module -e 'import("./src/lib/db.js").then(async ({ default: db }) => { await db.$connect(); await db.$disconnect(); })'
       - name: Check JavaScript syntax
         run: |
           while IFS= read -r file; do
