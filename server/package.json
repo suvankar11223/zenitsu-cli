@@ -16,8 +16,6 @@
   "type": "module",
   "dependencies": {
     "@clack/prompts": "^0.11.0",
-    "@langchain/core": "^1.0.6",
-    "@langchain/google-genai": "^1.0.3",
     "@prisma/client": "^6.19.0",
     "better-auth": "^1.4.0",
     "boxen": "^8.0.1",
