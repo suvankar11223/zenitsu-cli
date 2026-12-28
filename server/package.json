@@ -17,28 +17,28 @@
   "type": "module",
   "dependencies": {
     "@clack/prompts": "^0.11.0",
-    "@langchain/core": "^1.5.6",
-    "@langchain/google-genai": "^2.3.11",
+    "@langchain/core": "^1.5.7",
+    "@langchain/google-genai": "^2.3.12",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "better-auth": "^1.4.0",
+    "better-auth": "^1.7.32",
     "boxen": "^8.0.1",
     "chalk": "^5.6.2",
     "commander": "^14.0.2",
-    "cors": "^2.8.5",
+    "cors": "^2.8.6",
     "dotenv": "^17.2.3",
-    "express": "^5.1.0",
-    "figlet": "^1.9.3",
+    "express": "^5.3.0",
+    "figlet": "^1.13.2",
     "marked": "^15.0.12",
     "marked-terminal": "^7.3.0",
     "open": "^10.2.0",
     "ora": "^9.0.0",
     "prisma": "^7.10.1",
-    "yocto-spinner": "^1.0.0",
+    "yocto-spinner": "^1.2.2",
     "zod": "^4.1.12"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
+    "nodemon": "^3.1.14"
   },
   "overrides": {
     "effect": "3.22.6"
